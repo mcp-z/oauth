@@ -13,10 +13,9 @@
 
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
-import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { addAccount, getAccountInfo, getActiveAccount, getLinkedAccounts, removeAccount, setAccountInfo, setActiveAccount } from '../../account-utils.ts';
-import type { AccountInfo, McpPrompt, McpTool } from '../../types.ts';
+import { type AccountInfo, AuthRequiredError, type McpPrompt, type McpTool } from '../../types.ts';
 import { createAccountMe } from './me.ts';
 import { findAccountByEmailOrAlias } from './shared-utils.ts';
 import type { AccountLoopbackConfig } from './types.ts';
@@ -105,15 +104,14 @@ export function createLoopback(config: AccountLoopbackConfig): { tools: McpTool[
             }
           }
 
-          // Not linked or no email provided - trigger OAuth flow for new account
-          // Force an OAuth flow by passing a unique accountId to bypass any active account.
-          await auth.getAccessToken(`new:${randomUUID()}`);
-
-          const activeEmail = await getActiveAccount(store, { service });
-          if (!activeEmail) {
-            throw new Error('OAuth flow completed without setting an active account');
+          try {
+            email = await auth.login();
+          } catch (error) {
+            if (error instanceof AuthRequiredError && error.descriptor.kind === 'auth_url') {
+              throw new Error(`Sign-in required. Open this URL to continue: ${error.descriptor.url}`);
+            }
+            throw error;
           }
-          email = activeEmail;
 
           // Check if account already exists (in case OAuth returned different email than requested)
           isNew = !existingAccounts.includes(email);

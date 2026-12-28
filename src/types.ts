@@ -150,6 +150,8 @@ export class RequiresAuthenticationError extends AccountManagerError {
 }
 
 export interface AccountAuthProvider {
+  /** Sign in and resolve to the email that signed in; headless providers throw `AuthRequiredError` with an `auth_url`. */
+  login(): Promise<string>;
   getAccessToken(accountId?: string): Promise<string>;
   getUserEmail(accountId?: string): Promise<string>;
 }

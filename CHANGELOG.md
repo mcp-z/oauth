@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.4.0] - 2026-12-28
+
+### Added
+
+- `AccountAuthProvider.login()`: signs the user in and resolves to the email that signed in. Providers passed to `createLoopback` must implement it; a headless provider throws an `AuthRequiredError` whose `auth_url` descriptor carries the sign-in URL.
+
+### Fixed
+
+- `account-switch` can add a second account with a loopback provider. It now calls `auth.login()` instead of forcing a sign-in through `getAccessToken` with a made-up account ID, which was rejected before sign-in started. When sign-in needs a URL (headless), the error includes it.
+
 ## [2.3.1] - 2026-11-20
 
 ### Security

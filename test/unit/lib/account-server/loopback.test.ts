@@ -1,8 +1,8 @@
 import type { AccountAuthProvider, AccountInfo } from '@mcp-z/oauth';
-import { addAccount, createLoopback, getActiveAccount, setAccountInfo, setActiveAccount } from '@mcp-z/oauth';
+import { AuthRequiredError, addAccount, createLoopback, getActiveAccount, setAccountInfo } from '@mcp-z/oauth';
 import assert from 'assert';
 import Keyv from 'keyv';
-import { getAccountInfo } from '../../../../src/account-utils.ts';
+import { getAccountInfo, getLinkedAccounts } from '../../../../src/account-utils.ts';
 
 describe('AccountServer.createLoopback', () => {
   const service = 'gmail';
@@ -17,11 +17,10 @@ describe('AccountServer.createLoopback', () => {
     it('adds first account and sets it as active', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
-          await addAccount(store, { service, accountId: 'user1@gmail.com' });
-          await setActiveAccount(store, { service, accountId: 'user1@gmail.com' });
-          return 'token';
+        login: async () => {
+          return 'user1@gmail.com';
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -47,13 +46,12 @@ describe('AccountServer.createLoopback', () => {
       let emailIndex = 0;
       const emails = ['user1@gmail.com', 'user2@gmail.com'];
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
+        login: async () => {
           const email = emails[emailIndex++];
           if (!email) throw new Error('No more emails');
-          await addAccount(store, { service, accountId: email });
-          await setActiveAccount(store, { service, accountId: email });
-          return 'token';
+          return email;
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => {
           const email = emails[Math.max(0, emailIndex - 1)];
           if (!email) throw new Error('No more emails');
@@ -85,11 +83,10 @@ describe('AccountServer.createLoopback', () => {
     it('re-linking existing account does not duplicate', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
-          await addAccount(store, { service, accountId: 'user1@gmail.com' });
-          await setActiveAccount(store, { service, accountId: 'user1@gmail.com' });
-          return 'token';
+        login: async () => {
+          return 'user1@gmail.com';
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -113,11 +110,10 @@ describe('AccountServer.createLoopback', () => {
     it('stores account alias when provided', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
-          await addAccount(store, { service, accountId: 'user1@gmail.com' });
-          await setActiveAccount(store, { service, accountId: 'user1@gmail.com' });
-          return 'token';
+        login: async () => {
+          return 'user1@gmail.com';
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -136,10 +132,11 @@ describe('AccountServer.createLoopback', () => {
       const store = new Keyv();
       let oauthCallCount = 0;
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
+        login: async () => {
           oauthCallCount++;
-          throw new Error('OAuth should not be triggered for already-linked account');
+          throw new AuthRequiredError({ kind: 'auth_url', url: 'https://accounts.example.com/auth?state=unexpected' });
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -173,10 +170,11 @@ describe('AccountServer.createLoopback', () => {
       const store = new Keyv();
       let oauthCallCount = 0;
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
+        login: async () => {
           oauthCallCount++;
-          throw new Error('OAuth should not be triggered for already-linked account');
+          throw new AuthRequiredError({ kind: 'auth_url', url: 'https://accounts.example.com/auth?state=unexpected' });
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -215,12 +213,11 @@ describe('AccountServer.createLoopback', () => {
       const store = new Keyv();
       let oauthCallCount = 0;
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
+        login: async () => {
           oauthCallCount++;
-          await addAccount(store, { service, accountId: 'user2@gmail.com' });
-          await setActiveAccount(store, { service, accountId: 'user2@gmail.com' });
-          return 'token';
+          return 'user2@gmail.com';
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user2@gmail.com',
       };
 
@@ -252,12 +249,11 @@ describe('AccountServer.createLoopback', () => {
       const store = new Keyv();
       let oauthCallCount = 0;
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
+        login: async () => {
           oauthCallCount++;
-          await addAccount(store, { service, accountId: 'user2@gmail.com' });
-          await setActiveAccount(store, { service, accountId: 'user2@gmail.com' });
-          return 'token';
+          return 'user2@gmail.com';
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -269,7 +265,7 @@ describe('AccountServer.createLoopback', () => {
       assert.ok(switchTool);
 
       // Request to switch to a DIFFERENT account that's not linked
-      // OAuth should be triggered via getAccessToken
+      // OAuth should be triggered via login
       const result = await switchTool.handler({ email: 'user2@gmail.com' });
 
       assert.ok(result.structuredContent);
@@ -279,15 +275,16 @@ describe('AccountServer.createLoopback', () => {
       // Should successfully add the new account via OAuth
       assert.strictEqual(data.email, 'user2@gmail.com', 'Should return user2@gmail.com from OAuth flow');
       assert.strictEqual(data.isNew, true, 'Should recognize user2 as new account');
-      assert.strictEqual(oauthCallCount, 1, 'OAuth should be triggered once via getAccessToken');
+      assert.strictEqual(oauthCallCount, 1, 'OAuth should be triggered once via login');
     });
 
     it('smart switch: updates alias when switching to already-linked account', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
-        getAccessToken: async () => {
-          throw new Error('OAuth should not be triggered for already-linked account');
+        login: async () => {
+          throw new AuthRequiredError({ kind: 'auth_url', url: 'https://accounts.example.com/auth?state=unexpected' });
         },
+        getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
 
@@ -305,12 +302,35 @@ describe('AccountServer.createLoopback', () => {
       assert.ok(accountInfo);
       assert.strictEqual(accountInfo.alias, 'work');
     });
+
+    it('login() throwing an auth_url error surfaces the URL', async () => {
+      const store = new Keyv();
+      const url = 'https://accounts.example.com/auth?state=abc';
+      const auth: AccountAuthProvider = {
+        login: async () => {
+          throw new AuthRequiredError({ kind: 'auth_url', url });
+        },
+        getAccessToken: async () => 'token',
+        getUserEmail: async () => 'user1@gmail.com',
+      };
+
+      const { tools } = createLoopback({ service, store, logger, auth });
+      const switchTool = tools.find((t) => t.name === 'account-switch');
+      assert.ok(switchTool);
+
+      await assert.rejects(
+        () => switchTool.handler({}),
+        (error: Error) => error.message.includes(url)
+      );
+      assert.deepStrictEqual(await getLinkedAccounts(store, { service }), []);
+    });
   });
 
   describe('Tool: account-remove', () => {
     it('removes specified account', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -334,6 +354,7 @@ describe('AccountServer.createLoopback', () => {
     it('switches to another account when removing active account', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -357,6 +378,7 @@ describe('AccountServer.createLoopback', () => {
     it('finds account by alias', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -385,6 +407,7 @@ describe('AccountServer.createLoopback', () => {
     it('throws error when account not found', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -406,6 +429,7 @@ describe('AccountServer.createLoopback', () => {
     it('returns empty array when no accounts', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -427,6 +451,7 @@ describe('AccountServer.createLoopback', () => {
     it('returns all linked accounts with active status', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -458,6 +483,7 @@ describe('AccountServer.createLoopback', () => {
     it('includes alias when present', async () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
@@ -490,6 +516,7 @@ describe('AccountServer.createLoopback', () => {
     it('provides exactly 4 tools', () => {
       const store = new Keyv();
       const auth: AccountAuthProvider = {
+        login: async () => 'user1@gmail.com',
         getAccessToken: async () => 'token',
         getUserEmail: async () => 'user1@gmail.com',
       };
