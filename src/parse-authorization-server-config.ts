@@ -46,7 +46,7 @@ const argName = (arg: string): string | undefined => (arg.startsWith('--') ? arg
  * Reads the authorization server settings from the arguments and the environment.
  * @returns the config when `--auth=authorization-server` (or `AUTH_MODE`) is set, `undefined` for any other mode.
  * @throws an Error that names the setting and says what to do: a required setting is missing; a setting is given in another mode; the transport is not HTTP;
- *         `--auth=dcr` or a removed setting is used; a setting is empty or unknown; the secret is given as an argument; or an address is not allowed.
+ *         `--auth=dcr` or a removed setting is used; an argument is empty or unknown; the secret is given as an argument; or an address is not allowed.
  */
 export function parseAuthorizationServerConfig(args: string[], env: Record<string, string | undefined>, transport: { type: 'stdio' | 'http'; port?: number | undefined }): AuthorizationServerConfig | undefined {
   const { values } = parseArgs({
@@ -71,14 +71,14 @@ export function parseAuthorizationServerConfig(args: string[], env: Record<strin
   const mode = typeof values.auth === 'string' ? values.auth : env.AUTH_MODE;
   const usePhrase = `use --auth=${MODE}`;
 
-  const removed = [...REMOVED_ARGS.filter((n) => names.has(n)).map((n) => `--${n}`), ...REMOVED_ENV.filter((k) => env[k] !== undefined)];
+  const removed = [...REMOVED_ARGS.filter((n) => names.has(n)).map((n) => `--${n}`), ...REMOVED_ENV.filter((k) => env[k])];
   if (mode === 'dcr' || removed.length > 0) {
     throw new Error(
       `${mode === 'dcr' ? '--auth=dcr' : removed.join(', ')} ${mode === 'dcr' && removed.length > 0 ? `and ${removed.join(', ')} are` : 'is'} no longer supported: ${usePhrase} to let an authorization server sign people in (see the README), and remove ${removed.length > 0 ? removed.join(', ') : 'the DCR settings'}`
     );
   }
 
-  const given = [...[...names].filter((n) => PREFIXES_ARG.some((p) => `--${n}`.startsWith(p))).map((n) => `--${n}`), ...ENV_NAMES.filter((k) => env[k] !== undefined)];
+  const given = [...[...names].filter((n) => PREFIXES_ARG.some((p) => `--${n}`.startsWith(p))).map((n) => `--${n}`), ...ENV_NAMES.filter((k) => env[k])];
   if (mode !== MODE) {
     if (given.length > 0) throw new Error(`${given.join(', ')} ${given.length > 1 ? 'are' : 'is'} only used with --auth=${MODE}${mode ? `, and --auth is "${mode}"` : ', and --auth is not set'}: ${usePhrase} or remove ${given.length > 1 ? 'them' : 'it'}`);
     return undefined;
@@ -89,10 +89,10 @@ export function parseAuthorizationServerConfig(args: string[], env: Record<strin
   const known = new Set([...SETTINGS.map((s) => s.arg), SECRET_ARG]);
   for (const name of names) if (PREFIXES_ARG.some((p) => `--${name}`.startsWith(p)) && !known.has(name)) throw new Error(`Unknown setting --${name}: see the help for the --authorization-server-* and --token-exchange-* settings`);
 
-  /** The value of a setting: the argument wins over the environment. A setting that is given but empty is refused, not treated as missing. */
+  /** The value of a setting: the argument wins over the environment. An empty environment variable is not set; an empty argument is refused. */
   const read = (setting: Setting): string | undefined => {
     const fromArg = typeof values[setting.arg] === 'string' ? (values[setting.arg] as string) : undefined;
-    const value = fromArg ?? env[setting.env];
+    const value = fromArg ?? (env[setting.env] || undefined);
     if (value !== undefined && value.trim() === '') throw new Error(`--${setting.arg} (${setting.env}) is empty: set a value or remove it`);
     return value;
   };

@@ -80,7 +80,7 @@ describe('unit/parse-authorization-server-config', () => {
     it('when the client secret is given as an argument, without showing it', () => {
       refuses(() => parse([...base, '--authorization-server-client-secret=the-secret-value']), /--authorization-server-client-secret/, /AUTHORIZATION_SERVER_CLIENT_SECRET/);
     });
-    it('when a setting is empty (it never means "not set"), including the audience', () => {
+    it('when an argument is empty or a variable is blank, including the audience', () => {
       refuses(() => parse([...base, '--authorization-server-audience=']), /--authorization-server-audience/, /empty/);
       refuses(() => parse([...base, '--token-exchange-url=']), /--token-exchange-url/, /empty/);
       refuses(() => parse(base, { ...baseEnv, AUTHORIZATION_SERVER_AUDIENCE: '  ' }), /AUTHORIZATION_SERVER_AUDIENCE/, /empty/);
@@ -101,6 +101,14 @@ describe('unit/parse-authorization-server-config', () => {
       refuses(() => parse([...base, '--base-url'], withEnv), /--base-url is empty or has no value/);
       refuses(() => parse([...base, '--base-url='], withEnv), /--base-url is empty or has no value/);
       refuses(() => parseAuthorizationServerConfig(['--auth='], {}, HTTP), /--auth is empty or has no value/);
+    });
+    it('but takes an empty environment variable as not set, in every mode', () => {
+      const names = ['AUTHORIZATION_SERVER_URL', 'AUTHORIZATION_SERVER_CLIENT_ID', 'AUTHORIZATION_SERVER_CLIENT_SECRET', 'AUTHORIZATION_SERVER_AUDIENCE', 'TOKEN_EXCHANGE_URL', 'TOKEN_EXCHANGE_PARAMS', 'TOKEN_EXCHANGE_TOKEN_FIELD', 'DCR_MODE', 'DCR_STORE_URI', 'DCR_VERIFY_URL', 'AUTH_MODE', 'BASE_URL'];
+      const empty = Object.fromEntries(names.map((name) => [name, '']));
+      assert.strictEqual(parseAuthorizationServerConfig([], empty, { type: 'stdio' }), undefined);
+      assert.strictEqual(parseAuthorizationServerConfig(['--auth=loopback-oauth'], empty, HTTP), undefined);
+      assert.deepStrictEqual(parse(base, { ...empty, ...baseEnv }), parse(base));
+      refuses(() => parse(['--auth=authorization-server'], { ...empty, ...baseEnv }), /AUTHORIZATION_SERVER_URL.* is required/);
     });
     it("but looks only at the environment names it defines: other programs' variables do not stop any mode (D3)", () => {
       const other = { TOKEN_EXCHANGE_SECRET: 'x', AUTHORIZATION_SERVER_PORT: '1', AUTHORIZATION_SERVER_CLIENT_SECRT: 'x' };

@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.0.2] - 2026-12-31
+
+### Changed
+
+- `parseAuthorizationServerConfig` takes an empty environment variable as not set. Before, an empty `AUTHORIZATION_SERVER_*`, `TOKEN_EXCHANGE_*` or `DCR_*` variable stopped the server. An argument without a value is still refused.
+
 ## [3.0.1] - 2026-12-31
 
 ### Fixed
