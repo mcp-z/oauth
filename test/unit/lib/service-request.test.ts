@@ -25,4 +25,13 @@ describe('unit/lib/service-request', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('names the address and the reason when the service cannot be reached, and never a header', async () => {
+    const server: Server = createServer();
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await assert.rejects(requestJson('Discovery', `${origin}/x`, {}), { message: `Discovery failed: the request to ${origin} did not get through (ECONNREFUSED)` });
+    await assert.rejects(requestJson('Discovery', `${origin}/x`, { headers: { authorization: 'Bearer SECRET\nSENTINEL' } }), { message: `Discovery failed: the request to ${origin} did not get through` });
+  });
 });

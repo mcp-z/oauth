@@ -2,7 +2,7 @@ import { AuthorizationServer, type AuthorizationServerConfig } from '@mcp-z/oaut
 import { OAuthError } from '@modelcontextprotocol/server';
 import assert from 'assert';
 import { createServer, type Server } from 'http';
-import { type CryptoKey, exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose';
+import { exportJWK, generateKeyPair, type JWK, type KeyLike, SignJWT } from 'jose5';
 import type { AddressInfo } from 'net';
 import { KeySet } from '../../src/lib/jwt-check.ts';
 
@@ -10,7 +10,7 @@ const RESOURCE = 'https://mcp.example.com/mcp';
 const inSeconds = (s: number) => Math.floor(Date.now() / 1000) + s;
 
 interface Key {
-  privateKey: CryptoKey;
+  privateKey: KeyLike;
   jwk: JWK;
 }
 async function newKey(kid: string, alg = 'RS256'): Promise<Key> {
@@ -130,13 +130,17 @@ describe('unit/authorization-server: a service that publishes keys and no intros
       // roles alone is also present on Entra ID tokens, so it is not accepted as an access-token indicator
       const idTokenWithRoles = await sign(key, bare(service.origin, { aud: clientId, roles: ['Admin'] }), { typ: 'JWT' });
       await assert.rejects(verify(configFor(service.origin, { audience: clientId }), idTokenWithRoles), refused);
-      // A bare JWT with a configured URL-like audience (e.g. api://...) is also refused without an access-token indicator
+      // Entra's api:// form of an application ID is no web address, so it needs the sign too
       const bareApiToken = await sign(key, bare(service.origin, { aud: 'api://the-api' }), { typ: 'JWT' });
       await assert.rejects(verify(configFor(service.origin, { audience: 'api://the-api' }), bareApiToken), refused);
       // With a sign of an access token (a scope, client_id, idtyp: 'app', or at+jwt) the same audience passes.
       for (const more of [{ scp: 'Mail.Read' }, { client_id: 'app' }, { idtyp: 'app' }]) {
         assert.ok(await verify(configFor(service.origin, { audience: clientId }), await sign(key, bare(service.origin, { aud: clientId, ...more }), { typ: 'JWT' })));
       }
+    });
+    it('accepts an access token with no scope when audience is a web address, as Auth0 issues for an API without scopes', async () => {
+      const audience = 'https://api.example.com';
+      assert.ok(await verify(configFor(service.origin, { audience }), await sign(key, bare(service.origin, { aud: audience, azp: 'an-app' }), { typ: 'JWT' })));
     });
     it('always refuses a nonce, at_hash, c_hash, token_use "id", and id/refresh types, whatever the audience', async () => {
       const clientId = '00001111-aaaa-2222-bbbb-3333cccc4444';

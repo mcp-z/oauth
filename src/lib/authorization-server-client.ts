@@ -181,6 +181,9 @@ function refuse(reason: string): never {
 
 const DISALLOWED_TOKEN_TYPES = new Set(['id', 'refresh', 'id+jwt', 'refresh+jwt', 'id_token', 'id_token+jwt', 'refresh_token', 'refresh_token+jwt']);
 
+/** A web address as `audience` names an API. Any other identifier may also be an application's client ID. */
+const isWebAddress = (value: string): boolean => /^https?:\/\//i.test(value);
+
 /** A `typ` without its optional `application/` prefix (RFC 7515 section 4.1.9), lower case: `application/at+jwt` is `at+jwt`. */
 const normalizedType = (typ: unknown): string | undefined => (typeof typ === 'string' ? typ.toLowerCase().replace(/^application\//, '') : undefined);
 
@@ -244,8 +247,8 @@ export async function verifyJwt(config: AuthorizationServerClientConfig, keys: K
   assertNotDisallowedType(claims.typ);
   // An ID token proves who signed in to an application; it is not for an API, even when its audience looks right.
   if (claims.nonce !== undefined || claims.at_hash !== undefined || claims.c_hash !== undefined || claims.token_use === 'id') refuse('An ID token is not an access token');
-  // When `audience` is configured, an ID token for that audience could match `aud`, so require a sign of an access token.
-  if (config.audience !== undefined) {
+  // An ID token's audience is a client ID. Where `audience` could be one (Entra's application ID), require a sign of an access token.
+  if (config.audience !== undefined && !isWebAddress(config.audience)) {
     const hasAccessTokenIndicator = normalizedType(protectedHeader.typ) === 'at+jwt' || scopesOf(claims).length > 0 || (typeof claims.client_id === 'string' && claims.client_id.length > 0) || claims.idtyp === 'app';
     if (!hasAccessTokenIndicator) refuse('Token is not an access token');
   }

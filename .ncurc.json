@@ -1,4 +1,4 @@
 {
   "upgrade": true,
-  "reject": ["keyv-file", "keyv", "@types/node"]
+  "reject": ["jose5", "keyv-file", "keyv", "@types/node"]
 }

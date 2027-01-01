@@ -4,7 +4,7 @@
  */
 
 import { OAuthError, OAuthErrorCode } from '@modelcontextprotocol/server';
-import { createLocalJWKSet, errors, type JSONWebKeySet, type JWTHeaderParameters, type JWTPayload, jwtVerify } from 'jose';
+import { createLocalJWKSet, errors, type JSONWebKeySet, type JWTHeaderParameters, type JWTPayload, jwtVerify } from 'jose5';
 import { requestJson } from './service-request.ts';
 
 /** Asymmetric algorithms only. Never `none`, never HS*: a public key must not be usable as a shared secret. */

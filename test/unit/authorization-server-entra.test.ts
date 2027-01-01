@@ -7,7 +7,7 @@
 import { AuthorizationServer } from '@mcp-z/oauth';
 import assert from 'assert';
 import { createServer, type Server } from 'http';
-import { exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose';
+import { exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose5';
 import type { AddressInfo } from 'net';
 
 const RESOURCE = 'https://mcp.example.com/mcp';

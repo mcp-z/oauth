@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1] - 2026-12-31
+
+### Fixed
+
+- `require('@mcp-z/oauth')` works again on Node 20.0 to 20.18 and 22.0 to 22.11. 3.0.0 failed there with `ERR_REQUIRE_ESM`: `jose` 6 is ESM only, so 5.10 is used.
+- When the authorization server cannot be reached, the error names its address and the reason (`ECONNREFUSED`, a certificate code) instead of `fetch failed`.
+- A signed access token without a scope, `client_id` or `at+jwt` type is accepted again when `audience` is a web address, as Auth0 issues for an API without scopes. ID tokens are still refused, and any other kind of `audience` still needs one of those signs.
+
 ## [3.0.0] - 2026-12-31
 
 MCP servers are now OAuth 2.1 Resource Servers only: sign-in is done by an authorization server, and this package checks its tokens.

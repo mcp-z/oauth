@@ -68,7 +68,11 @@ export async function requestJson(what: string, url: string, init: RequestInit, 
     }, timeoutMs);
   });
   const exchange = async (): Promise<unknown> => {
-    const response = await fetch(url, { ...init, redirect: 'error', signal: controller.signal });
+    const response = await fetch(url, { ...init, redirect: 'error', signal: controller.signal }).catch((error: Error & { cause?: { code?: unknown } }) => {
+      // Name the address and the system's code only: fetch's own text can quote a header.
+      const code = error.cause?.code;
+      throw new Error(`${what} failed: the request to ${new URL(url).origin} did not get through${typeof code === 'string' ? ` (${code})` : ''}`);
+    });
     // `redirect: 'error'` refuses a redirect; this also refuses one that was answered rather than followed.
     if (response.redirected || (response.status >= 300 && response.status < 400)) throw new Error(`${what} was redirected, which is not allowed`);
     const text = await readLimited(response, options.maxBytes ?? MAX_RESPONSE_BYTES);
