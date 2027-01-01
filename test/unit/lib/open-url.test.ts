@@ -5,7 +5,7 @@ import path from 'path';
 import openUrl from '../../../src/lib/open-url.ts';
 import scratchDir from '../../lib/scratch.ts';
 import writeStub from '../../lib/stubs.ts';
-import waitFor from '../../lib/waitFor.ts';
+import waitFor from '../../lib/wait-for.ts';
 
 const REFUSED: [string, string][] = [
   ['file:///x', 'openUrl: refusing to open file: URL'],

@@ -5,8 +5,10 @@ import Keyv from 'keyv';
 import { getAccountInfo, getLinkedAccounts } from '../../src/account-utils.ts';
 import startOidcServer, { type OidcAuth, type OidcServer } from '../lib/oidc-server.ts';
 
-// Every sign-in here is a real authorization-code + PKCE flow against a real OAuth server (oidc-provider) running in this process.
-describe('AccountServer.createLoopback', () => {
+const NODE_MAJOR = Number(process.versions.node.split('.')[0]);
+
+// Every sign-in here is a real authorization-code + PKCE flow against a real OAuth server (oidc-provider v9, requires Node 22+) running in this process.
+(NODE_MAJOR >= 22 ? describe : describe.skip)('AccountServer.createLoopback', () => {
   const service = 'gmail';
   const logger = {
     debug: () => {},

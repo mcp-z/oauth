@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import http from 'http';
 import type Keyv from 'keyv';
 import type { AddressInfo } from 'net';
-import { Provider } from 'oidc-provider';
+import type { Provider as OidcProvider } from 'oidc-provider';
 
 const CLIENT_ID = 'test-client';
 
@@ -73,12 +73,20 @@ export default async function startOidcServer(): Promise<OidcServer> {
 
   const server = http.createServer();
   const issuer = `http://127.0.0.1:${await listen(server)}`;
-  const provider = new Provider(issuer, {
-    clients: [{ client_id: CLIENT_ID, token_endpoint_auth_method: 'none', application_type: 'native', redirect_uris: [redirectUri], grant_types: ['authorization_code'], response_types: ['code'] }],
-    pkce: { required: () => true },
-    claims: { openid: ['sub'], email: ['email'] },
-    findAccount: async (_ctx, id) => ({ accountId: id, claims: async () => ({ sub: id, email: id }) }),
-  });
+  // A failure after both listeners are open must close them: a listening socket keeps the test process alive, and with --no-timeouts it never exits.
+  let provider: OidcProvider;
+  try {
+    const { Provider } = await import('oidc-provider');
+    provider = new Provider(issuer, {
+      clients: [{ client_id: CLIENT_ID, token_endpoint_auth_method: 'none', application_type: 'native', redirect_uris: [redirectUri], grant_types: ['authorization_code'], response_types: ['code'] }],
+      pkce: { required: () => true },
+      claims: { openid: ['sub'], email: ['email'] },
+      findAccount: async (_ctx, id) => ({ accountId: id, claims: async () => ({ sub: id, email: id }) }),
+    });
+  } catch (err) {
+    await Promise.all([shutdown(callback), shutdown(server)]);
+    throw err;
+  }
   server.on('request', provider.callback());
 
   async function userinfo(accessToken: string): Promise<string> {

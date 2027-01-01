@@ -115,69 +115,11 @@ export interface McpPrompt {
   handler: (args: unknown) => Promise<GetPromptResult>;
 }
 
-export class AccountManagerError extends Error {
-  public code: string;
-  public retryable: boolean;
-
-  constructor(message: string, code: string, retryable = false) {
-    super(message);
-    this.name = 'AccountManagerError';
-    this.code = code;
-    this.retryable = retryable;
-  }
-}
-
-export class AccountNotFoundError extends AccountManagerError {
-  constructor(accountRef: string) {
-    super(`Account '${accountRef}' not found`, 'ACCOUNT_NOT_FOUND', false);
-  }
-}
-
-export class ConfigurationError extends AccountManagerError {
-  constructor(message: string) {
-    super(`Configuration error: ${message}`, 'CONFIGURATION_ERROR', false);
-  }
-}
-
-export class RequiresAuthenticationError extends AccountManagerError {
-  public accountId: string | undefined;
-
-  constructor(service: string, accountId?: string) {
-    const message = accountId ? `No account found for ${service} (account: ${accountId}). Use account-add to connect one.` : `No account found for ${service}. Use account-add to connect one.`;
-    super(message, 'REQUIRES_AUTHENTICATION', false);
-    this.accountId = accountId;
-  }
-}
-
 export interface AccountAuthProvider {
   /** Sign in and resolve to the email that signed in; headless providers throw `AuthRequiredError` with an `auth_url`. */
   login(): Promise<string>;
   getAccessToken(accountId?: string): Promise<string>;
   getUserEmail(accountId?: string): Promise<string>;
-}
-
-// TODO: Remove AuthEmailProvider alias in a future major release.
-export type AuthEmailProvider = AccountAuthProvider;
-
-export interface UserAuthProvider {
-  getUserId(req: unknown): Promise<string>; // Throws if auth invalid
-}
-
-export interface JWTUserAuthConfig {
-  secret?: string; // HS256 - MUST be at least 32 characters
-  publicKey?: string | object; // RS256/ES256 - PEM string, JWK object, or JWKS URL
-  jwksUrl?: string; // Alternative to publicKey
-  issuer?: string | string[];
-  audience?: string | string[];
-  userIdClaim?: string; // Default: 'sub'
-  algorithms?: string[]; // Default: auto-detect
-  clockTolerance?: number; // Default: 0
-}
-
-export interface SessionUserAuthConfig {
-  sessionSecret: string; // MUST be at least 32 characters
-  cookieName?: string; // Default: 'session'
-  algorithm?: 'sha256' | 'sha512'; // Default: 'sha256'
 }
 
 export interface Credentials {
@@ -266,56 +208,12 @@ export type ToolHandler<TArgs = unknown, TExtra = ServerContext> = (args: TArgs,
  * Keep these definitions synchronized manually when updating.
  *
  * @see {@link ToolHandler} for handler function signature
- * @see {@link AuthMiddlewareWrapper} for middleware wrapper pattern
  */
 export interface ToolModule<TConfig = ToolConfig, THandler = unknown> {
   name: string;
   config: TConfig;
   handler: THandler;
 }
-
-/**
- * Middleware wrapper that enriches tool modules with authentication context.
- *
- * Wraps plain tool modules to inject authentication, logging, and request metadata.
- * The wrapper pattern allows separation of business logic from cross-cutting concerns.
- *
- * @template TArgs - Tool arguments type (inferred from tool module)
- * @template TExtra - Enriched extra type with auth context and logger
- *
- * @param toolModule - Plain tool module to wrap with auth middleware
- * @returns Wrapped tool module with enriched handler signature
- *
- * @remarks
- * Auth middleware wrappers typically:
- * - Extract auth context from MCP request or OAuth provider
- * - Inject logger instance for structured logging
- * - Handle authentication errors with proper MCP error responses
- * - Preserve tool configuration and metadata
- *
- * @example
- * ```typescript
- * // Actual usage pattern from OAuth providers (LoopbackOAuthProvider, ServiceAccountProvider, DcrOAuthProvider)
- * const provider = new LoopbackOAuthProvider({ service: 'gmail', ... });
- * const authMiddleware = provider.authMiddleware();
- *
- * // Apply middleware to tools (handlers receive enriched extra with authContext)
- * const tools = toolFactories.map(f => f()).map(authMiddleware.withToolAuth);
- * const resources = resourceFactories.map(f => f()).map(authMiddleware.withResourceAuth);
- * const prompts = promptFactories.map(f => f()).map(authMiddleware.withPromptAuth);
- *
- * // Tool handler receives enriched extra with guaranteed authContext
- * async function handler({ id }: In, extra: EnrichedExtra) {
- *   // extra.authContext.auth is OAuth2Client (from middleware)
- *   const gmail = google.gmail({ version: 'v1', auth: extra.authContext.auth });
- *   // ... business logic with authenticated context
- * }
- * ```
- *
- * @see {@link ToolModule} for base tool interface
- * @see {@link ToolHandler} for handler function signature
- */
-export type AuthMiddlewareWrapper<TArgs = unknown, TExtra = ServerContext> = (toolModule: ToolModule) => ToolModule<ToolConfig, ToolHandler<TArgs, TExtra>>;
 
 /**
  * Base interface for stateful OAuth adapters (LoopbackOAuthProvider pattern)

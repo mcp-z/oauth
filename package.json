@@ -7,8 +7,6 @@
     "model-context-protocol",
     "oauth",
     "oauth2",
-    "cimd",
-    "client-id-metadata",
     "authentication",
     "multi-account",
     "account-management",
@@ -61,24 +59,31 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
-    "ipaddr.js": "^2.5.0",
+    "jose": "^6.3.1",
     "keyv": "^5.5.5 || ^6.1.0",
     "zod": "^4.2.0"
   },
   "devDependencies": {
+    "@better-auth/cimd": "^1.7.32",
+    "@better-auth/oauth-provider": "^1.7.32",
+    "@mcp-z/server": "^2.6.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/express": "^5.0.6",
     "@types/mocha": "^10.0.10",
     "@types/node": "^18",
     "@types/oidc-provider": "^9.16.1",
+    "better-auth": "^1.7.32",
     "cross-spawn-cb": "^3.3.1",
+    "express": "^5.3.0",
     "fs-remove-compat": "^1.0.4",
     "keyv-file": "5.3.3",
     "node-version-use": "^2.1.6",
     "oidc-provider": "^9.16.4",
     "ts-dev-stack": "^1.21.3",
-    "tsds-config": "^1.0.0"
+    "tsds-config": "*"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "tsds": {
     "source": "src/index.ts"

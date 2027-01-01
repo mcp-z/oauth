@@ -9,7 +9,7 @@ import url from 'url';
 import { launch } from '../../src/lib/launch.ts';
 import scratchDir from '../lib/scratch.ts';
 import { buildUrl, TAILS } from '../lib/urls.ts';
-import waitFor from '../lib/waitFor.ts';
+import waitFor from '../lib/wait-for.ts';
 
 const __dirname = path.dirname(typeof __filename !== 'undefined' ? __filename : url.fileURLToPath(import.meta.url));
 const SCHEME = 'mcp-z-oauth-open-url-test';

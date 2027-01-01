@@ -6,7 +6,7 @@ import path from 'path';
 import { launch } from '../../src/lib/launch.ts';
 import scratchDir from '../lib/scratch.ts';
 import writeStub from '../lib/stubs.ts';
-import waitFor from '../lib/waitFor.ts';
+import waitFor from '../lib/wait-for.ts';
 
 (process.platform === 'win32' ? describe.skip : describe)('posix launch', () => {
   let dir: string;

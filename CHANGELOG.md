@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.0.0] - 2026-12-31
+
+MCP servers are now OAuth 2.1 Resource Servers only: sign-in is done by an authorization server, and this package checks its tokens.
+
+### Added
+
+- `AuthorizationServer`, with `AuthorizationServerConfig`, `AuthorizationServerBearerAuth`, `VerifiedToken`, `ProviderAccess`, `ClientAuthMethod`, `TokenExchangeSettings` and `parseAuthorizationServerConfig` (the `--auth=authorization-server` settings, read once for the packages that offer it): for an MCP HTTP server whose sign-in is done by an authorization server, any service that publishes RFC 8414 metadata. `bearerAuth()` checks each bearer token the way that metadata allows: RFC 7662 introspection when there is an `introspection_endpoint`, otherwise a signed JWT (RFC 9068) against the `jwks_uri` (asymmetric algorithms only, issuer, required expiry, not-before, ID tokens refused; uses `jose` for the signature; the key set is kept for 10 minutes, a key the service publishes later is looked for at once but not more than every 30 seconds, and if renewing fails the old keys are used for 5 more minutes). Either way it must be issued for exactly this server's `resource` (RFC 8707; a path below it is another server), or the configured `audience`. `providerAccess()` gets the person's access at the provider with one form request whose address, grant type, token field, token types, extra fields are settings (RFC 8693 by default; the client authenticates as the service's metadata lists, post before basic; the README has settings for Better Auth, Auth0 Token Vault, Keycloak and Microsoft Entra on-behalf-of), or from the optional `getProviderAccess` function, and keeps it in memory for one sign-in until a minute before it expires. `protectedResourceMetadata()` gives the RFC 9728 document. Addresses must be `https` (or loopback `http`), redirects are refused, answers are limited to 1 MiB and 30 seconds, and tokens and the secret are never logged or put in errors.
+
+### Removed
+
+- `createCimdResolver`, `CimdClientMetadataDocument`, `CimdResolver`, `CimdResolverError`, `CimdResolverOptions`: Client ID Metadata Documents are read by the authorization server, not by the MCP server.
+- `dcrUtils` and the embedded Authorization Server types `RegisteredClient`, `AuthorizationCode`, `AccessToken`, `DcrClientMetadata`, `DcrClientInformation`, `DcrErrorResponse`, `DcrConfig`: dynamic client registration is done by the authorization server. `ProviderTokens` remains exported.
+- The `cimd` and `client-id-metadata` package keywords.
+- Dead code and internal detail, used by no package: `JWTUserAuth` and `SessionUserAuth` (with `JWTUserAuthConfig`, `SessionUserAuthConfig` and `UserAuthProvider`), the `AuthEmailProvider` alias (use `AccountAuthProvider`), the error classes `AccountManagerError`, `AccountNotFoundError`, `ConfigurationError` and `RequiresAuthenticationError` (nothing created them; `AuthRequiredError` remains), the `AuthMiddlewareWrapper` type, and the `RFC8414Metadata` and `RFC9728Metadata` types.
+
 ## [2.4.0] - 2026-12-28
 
 ### Added
